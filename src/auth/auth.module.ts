@@ -5,6 +5,7 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { EmailVerificationService } from './email-verification.service.js';
 import { JwtAuthProvider } from './jwt-auth.provider.js';
+import { PasswordResetService } from './password-reset.service.js';
 
 @Module({
   imports: [
@@ -22,6 +23,11 @@ import { JwtAuthProvider } from './jwt-auth.provider.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, EmailVerificationService, JwtAuthProvider],
+  providers: [
+    AuthService,
+    EmailVerificationService,
+    PasswordResetService,
+    JwtAuthProvider,
+  ],
 })
 export class AuthModule {}

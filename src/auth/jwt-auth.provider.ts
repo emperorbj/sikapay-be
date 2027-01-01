@@ -18,11 +18,15 @@ export class JwtAuthProvider extends JwtBearerProvider<CurrentUserDto> {
   }
 
   // Runs on every protected request, after the token's signature and expiry pass.
-  protected async validate({ sub }: JwtClaims): Promise<CurrentUserDto | null> {
-    if (!sub) return null;
+  protected async validate({
+    sub,
+    tokenVersion,
+  }: JwtClaims): Promise<CurrentUserDto | null> {
+    if (!sub || typeof tokenVersion !== 'number') return null;
 
     return this.prisma.user.findUnique({
-      where: { id: sub },
+      // A password reset raises the version, which rejects older tokens.
+      where: { id: sub, tokenVersion },
       select: {
         id: true,
         merchantId: true,

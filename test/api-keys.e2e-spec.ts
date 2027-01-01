@@ -34,7 +34,9 @@ describe('API keys (e2e)', () => {
         passwordHash: 'not-a-real-hash',
       },
     });
-    const { accessToken } = await app.get(TokenService).issue(user.id);
+    const { accessToken } = await app
+      .get(TokenService)
+      .issue(user.id, { claims: { tokenVersion: user.tokenVersion } });
     return accessToken;
   };
 

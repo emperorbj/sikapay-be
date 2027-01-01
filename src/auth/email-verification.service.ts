@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -11,9 +10,7 @@ import { html, Mailer } from '@nestjs/mail';
 import { hours } from '@nestjs/throttler';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CurrentUserDto } from './dto/current-user.dto.js';
-
-const hashToken = (token: string): string =>
-  createHash('sha256').update(token).digest('hex');
+import { createLinkToken, hashLinkToken } from './link-token.js';
 
 @Injectable()
 export class EmailVerificationService {
@@ -29,7 +26,7 @@ export class EmailVerificationService {
   async sendLink(
     user: Pick<CurrentUserDto, 'id' | 'name' | 'email'>,
   ): Promise<boolean> {
-    const token = randomBytes(32).toString('base64url');
+    const token = createLinkToken();
     const url = new URL('/verify-email', this.config.getOrThrow('APP_URL'));
     url.searchParams.set('token', token);
 
@@ -37,7 +34,7 @@ export class EmailVerificationService {
       await this.prisma.user.update({
         where: { id: user.id },
         data: {
-          emailVerificationTokenHash: hashToken(token),
+          emailVerificationTokenHash: hashLinkToken(token),
           emailVerificationExpiresAt: new Date(Date.now() + hours(24)),
         },
       });
@@ -79,7 +76,7 @@ export class EmailVerificationService {
     // One statement checks and clears the token, so it works only once.
     const { count } = await this.prisma.user.updateMany({
       where: {
-        emailVerificationTokenHash: hashToken(token),
+        emailVerificationTokenHash: hashLinkToken(token),
         emailVerificationExpiresAt: { gt: new Date() },
       },
       data: {

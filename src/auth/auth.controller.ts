@@ -2,6 +2,7 @@ import { Authenticate, CurrentUser, Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
@@ -21,14 +22,17 @@ import {
 } from '../common/dto/error-response.dto.js';
 import { AuthService } from './auth.service.js';
 import { CurrentUserDto } from './dto/current-user.dto.js';
+import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { LoginResponseDto } from './dto/login-response.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterResponseDto } from './dto/register-response.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { VerifyEmailDto } from './dto/verify-email.dto.js';
 import { EmailVerificationService } from './email-verification.service.js';
 import { JwtAuthProvider } from './jwt-auth.provider.js';
 import { LimitLoginAttempts } from './login-throttler.js';
+import { PasswordResetService } from './password-reset.service.js';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -36,6 +40,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly emailVerification: EmailVerificationService,
+    private readonly passwordReset: PasswordResetService,
   ) {}
 
   @Public()
@@ -167,5 +172,55 @@ export class AuthController {
   })
   resendVerification(@CurrentUser() user: CurrentUserDto): Promise<void> {
     return this.emailVerification.resendLink(user);
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(202)
+  @LimitLoginAttempts(true)
+  @Throttle({ default: { limit: 30, ttl: minutes(15) } })
+  @ApiOperation({
+    summary: 'Request a password reset email',
+    description:
+      'Emails a reset link that lasts 1 hour and cancels any previous one. The response is the same whether or not the account exists. Public: no authentication needed.',
+  })
+  @ApiAcceptedResponse({
+    description: 'If the account exists, a reset email is on its way',
+  })
+  @ApiBadRequestResponse({
+    description: 'The email is missing or invalid, or a field is not allowed',
+    type: ValidationErrorResponseDto,
+  })
+  @ApiTooManyRequestsResponse({
+    description:
+      'More than 5 requests for one email, or 30 in total, from one IP address in 15 minutes',
+    type: ErrorResponseDto,
+  })
+  forgotPassword(@Body() dto: ForgotPasswordDto): void {
+    // Not awaited: a slower answer would reveal that the account exists.
+    void this.passwordReset.sendLink(dto.email);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(204)
+  @Throttle({ default: { limit: 10, ttl: minutes(15) } })
+  @ApiOperation({
+    summary: 'Set a new password',
+    description:
+      'Uses the token from the password reset email. Each token works once. Logs the user out everywhere; API keys keep working. Public: no authentication needed.',
+  })
+  @ApiNoContentResponse({ description: 'Password changed' })
+  @ApiBadRequestResponse({
+    description:
+      'The new password is invalid, or the token is malformed, unknown, expired, replaced or already used',
+    type: ValidationErrorResponseDto,
+  })
+  @ApiTooManyRequestsResponse({
+    description: 'More than 10 requests from one IP address in 15 minutes',
+    type: ErrorResponseDto,
+  })
+  resetPassword(@Body() dto: ResetPasswordDto): Promise<void> {
+    return this.passwordReset.reset(dto.token, dto.password);
   }
 }

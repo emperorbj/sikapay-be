@@ -68,7 +68,7 @@ export class AuthService {
   async login(dto: LoginDto): Promise<LoginResponseDto> {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
-      select: { id: true, passwordHash: true },
+      select: { id: true, passwordHash: true, tokenVersion: true },
     });
     const passwordHash = user?.passwordHash ?? (await this.dummyHash);
     const isValid = await verify(passwordHash, dto.password);
@@ -77,6 +77,9 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    return this.tokens.issue(user.id, { method: 'password' });
+    return this.tokens.issue(user.id, {
+      method: 'password',
+      claims: { tokenVersion: user.tokenVersion },
+    });
   }
 }

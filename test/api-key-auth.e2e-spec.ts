@@ -118,7 +118,9 @@ describe('API key authentication (e2e)', () => {
         passwordHash: 'not-a-real-hash',
       },
     });
-    const { accessToken } = await app.get(TokenService).issue(user.id);
+    const { accessToken } = await app
+      .get(TokenService)
+      .issue(user.id, { claims: { tokenVersion: user.tokenVersion } });
 
     const response = await get('/v1/merchant', accessToken).expect(200);
 
