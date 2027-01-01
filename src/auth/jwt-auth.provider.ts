@@ -29,6 +29,7 @@ export class JwtAuthProvider extends JwtBearerProvider<CurrentUserDto> {
         name: true,
         email: true,
         role: true,
+        emailVerifiedAt: true,
       },
     });
   }

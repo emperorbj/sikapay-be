@@ -1,4 +1,4 @@
-import { CurrentUser } from '@nestjs/authentication';
+import { Authenticate, CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import {
   Body,
@@ -24,6 +24,7 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { JwtAuthProvider } from '../auth/jwt-auth.provider.js';
 import {
   ErrorResponseDto,
   ValidationErrorResponseDto,
@@ -47,6 +48,7 @@ import { CreateApiKeyDto } from './dto/create-api-key.dto.js';
   description: 'More than 100 requests from one IP address in a minute',
   type: ErrorResponseDto,
 })
+@Authenticate({ providers: [JwtAuthProvider] })
 @Can(ApiKeyPolicy, 'manage')
 @Controller('v1/api-keys')
 export class ApiKeysController {

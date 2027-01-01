@@ -60,6 +60,7 @@ describe('Login (e2e)', () => {
       name: 'Ada Obi',
       email,
       role: 'OWNER',
+      emailVerifiedAt: null,
     });
   });
 

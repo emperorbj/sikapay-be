@@ -1,7 +1,8 @@
 import { AuthorizationModule } from '@nestjs/authorization';
 import { Module, ValidationPipe } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { InMemoryMailTransport, MailModule } from '@nestjs/mail';
 import { createObserveModule } from '@nestjs/observe';
 import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ApiKeysModule } from './api-keys/api-keys.module.js';
@@ -10,6 +11,8 @@ import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
 import { loginThrottler } from './auth/login-throttler.js';
 import { validateEnv } from './config/env.validation.js';
+import { BrevoTransport } from './mail/brevo.transport.js';
+import { MerchantsModule } from './merchants/merchants.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -18,6 +21,22 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     PrismaModule,
+    MailModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        // Tests must never send real email.
+        transport:
+          config.getOrThrow<string>('NODE_ENV') === 'test'
+            ? new InMemoryMailTransport()
+            : new BrevoTransport(config.getOrThrow<string>('BREVO_API_KEY')),
+        from: {
+          name: config.getOrThrow<string>('BREVO_SENDER_NAME'),
+          address: config.getOrThrow<string>('BREVO_SENDER_EMAIL'),
+        },
+        // One attempt, because the user is waiting. They can ask for a new email.
+        retry: false,
+      }),
+    }),
     ThrottlerModule.forRoot({
       errorMessage: 'Too many requests. Please try again later',
       throttlers: [
@@ -28,6 +47,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     AuthorizationModule.forRoot(),
     ApiKeysModule,
+    MerchantsModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
     // then run `npx @nestjs/observe link` to write your key pair into .env.

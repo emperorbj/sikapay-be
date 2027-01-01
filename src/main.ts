@@ -14,6 +14,14 @@ async function bootstrap() {
     .setDescription('Multi-tenant payment processing API')
     .setVersion('1.0')
     .addBearerAuth()
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        description: 'Secret API key (sk_test_...)',
+      },
+      'api-key',
+    )
     .build();
   SwaggerModule.setup('docs', app, () =>
     SwaggerModule.createDocument(app, swaggerConfig),

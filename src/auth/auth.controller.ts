@@ -1,4 +1,4 @@
-import { CurrentUser, Public } from '@nestjs/authentication';
+import { Authenticate, CurrentUser, Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import {
@@ -6,8 +6,10 @@ import {
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
@@ -23,12 +25,18 @@ import { LoginResponseDto } from './dto/login-response.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterResponseDto } from './dto/register-response.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { VerifyEmailDto } from './dto/verify-email.dto.js';
+import { EmailVerificationService } from './email-verification.service.js';
+import { JwtAuthProvider } from './jwt-auth.provider.js';
 import { LimitLoginAttempts } from './login-throttler.js';
 
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly emailVerification: EmailVerificationService,
+  ) {}
 
   @Public()
   @Post('register')
@@ -36,7 +44,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Register a merchant',
     description:
-      'Creates a merchant and its owner account together. Public: no authentication needed. Does not log the user in.',
+      'Creates a merchant and its owner account together, then emails a verification link. Registration still succeeds if the email cannot be sent. Public: no authentication needed. Does not log the user in.',
   })
   @ApiCreatedResponse({
     description: 'Merchant and owner created',
@@ -86,6 +94,7 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
+  @Authenticate({ providers: [JwtAuthProvider] })
   @Can.Anyone()
   @Get('me')
   @ApiBearerAuth()
@@ -104,5 +113,59 @@ export class AuthController {
   })
   me(@CurrentUser() user: CurrentUserDto): CurrentUserDto {
     return user;
+  }
+
+  @Public()
+  @Post('verify-email')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Verify an email address',
+    description:
+      'Uses the token from the verification email. Each token works once and lasts 24 hours. Public: no authentication needed.',
+  })
+  @ApiNoContentResponse({ description: 'Email verified' })
+  @ApiBadRequestResponse({
+    description:
+      'The token is malformed, unknown, expired, replaced or already used',
+    type: ValidationErrorResponseDto,
+  })
+  @ApiTooManyRequestsResponse({
+    description: 'More than 100 requests from one IP address in a minute',
+    type: ErrorResponseDto,
+  })
+  verifyEmail(@Body() dto: VerifyEmailDto): Promise<void> {
+    return this.emailVerification.verify(dto.token);
+  }
+
+  @Authenticate({ providers: [JwtAuthProvider] })
+  @Can.Anyone()
+  @Post('resend-verification')
+  @HttpCode(204)
+  @Throttle({ default: { limit: 5, ttl: hours(1) } })
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Send a new verification email',
+    description:
+      'Emails a new link to the logged-in user and cancels the previous one. Requires an access token from POST /auth/login.',
+  })
+  @ApiNoContentResponse({ description: 'Email sent' })
+  @ApiUnauthorizedResponse({
+    description: 'The token is missing, invalid or expired',
+    type: ErrorResponseDto,
+  })
+  @ApiConflictResponse({
+    description: 'The email is already verified',
+    type: ErrorResponseDto,
+  })
+  @ApiTooManyRequestsResponse({
+    description: 'More than 5 requests from one IP address in an hour',
+    type: ErrorResponseDto,
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'The email could not be sent',
+    type: ErrorResponseDto,
+  })
+  resendVerification(@CurrentUser() user: CurrentUserDto): Promise<void> {
+    return this.emailVerification.resendLink(user);
   }
 }

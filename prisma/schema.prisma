@@ -28,15 +28,18 @@ model Merchant {
 }
 
 model User {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  merchantId   String   @map("merchant_id") @db.Uuid
-  name         String
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  role         UserRole
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-  merchant     Merchant @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  id                         String    @id @default(uuid(7)) @db.Uuid
+  merchantId                 String    @map("merchant_id") @db.Uuid
+  name                       String
+  email                      String    @unique
+  passwordHash               String    @map("password_hash")
+  role                       UserRole
+  emailVerifiedAt            DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  emailVerificationTokenHash String?   @unique @map("email_verification_token_hash")
+  emailVerificationExpiresAt DateTime? @map("email_verification_expires_at") @db.Timestamptz(3)
+  createdAt                  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  merchant                   Merchant  @relation(fields: [merchantId], references: [id], onDelete: Restrict)
 
   @@index([merchantId])
   @@map("users")

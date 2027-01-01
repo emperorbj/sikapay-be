@@ -4,6 +4,9 @@ import { validateEnv } from './env.validation.js';
 const valid = {
   DATABASE_URL: 'postgresql://user:secret@localhost:5432/sikapay',
   JWT_SECRET: 'test-only-value-of-at-least-32-characters',
+  BREVO_API_KEY: 'test-only-key',
+  BREVO_SENDER_EMAIL: 'sender@example.com',
+  BREVO_SENDER_NAME: 'Sikapay',
 };
 
 describe('validateEnv', () => {
@@ -22,7 +25,13 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...valid, PORT: 'abc' })).toThrow('PORT');
   });
 
-  it.each(['DATABASE_URL', 'JWT_SECRET'])('rejects a missing %s', (name) => {
+  it.each([
+    'DATABASE_URL',
+    'JWT_SECRET',
+    'BREVO_API_KEY',
+    'BREVO_SENDER_EMAIL',
+    'BREVO_SENDER_NAME',
+  ])('rejects a missing %s', (name) => {
     expect(() => validateEnv({ ...valid, [name]: undefined })).toThrow(name);
   });
 

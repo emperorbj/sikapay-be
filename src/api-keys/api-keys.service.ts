@@ -1,8 +1,9 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ApiKeyDto, CreatedApiKeyDto } from './dto/api-key-response.dto.js';
+import { hashSecretKey, SECRET_KEY_PREFIX } from './secret-key.js';
 
 const SAFE_FIELDS = {
   id: true,
@@ -16,9 +17,6 @@ const SAFE_FIELDS = {
 
 const randomKey = (prefix: string): string =>
   `${prefix}_${randomBytes(24).toString('hex')}`;
-
-const hashSecretKey = (secretKey: string): string =>
-  createHash('sha256').update(secretKey).digest('hex');
 
 @Injectable()
 export class ApiKeysService {
@@ -62,7 +60,7 @@ export class ApiKeysService {
     merchantId: string,
     name: string,
   ): Promise<CreatedApiKeyDto> {
-    const secretKey = randomKey('sk_test');
+    const secretKey = randomKey(SECRET_KEY_PREFIX);
     const apiKey = await db.apiKey.create({
       data: {
         merchantId,

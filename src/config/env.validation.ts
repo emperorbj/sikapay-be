@@ -1,7 +1,10 @@
 import { plainToInstance, Type } from 'class-transformer';
 import {
+  IsEmail,
   IsIn,
   IsInt,
+  IsNotEmpty,
+  IsUrl,
   Matches,
   Max,
   Min,
@@ -26,6 +29,19 @@ export class EnvironmentVariables {
 
   @MinLength(32, { message: 'JWT_SECRET must be at least 32 characters' })
   JWT_SECRET: string;
+
+  @IsNotEmpty()
+  BREVO_API_KEY: string;
+
+  @IsEmail()
+  BREVO_SENDER_EMAIL: string;
+
+  @IsNotEmpty()
+  BREVO_SENDER_NAME: string;
+
+  // Address of the dashboard, used for links in emails.
+  @IsUrl({ require_tld: false, require_protocol: true })
+  APP_URL: string = 'http://localhost:5173';
 }
 
 export function validateEnv(
