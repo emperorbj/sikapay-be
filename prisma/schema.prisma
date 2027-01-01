@@ -22,6 +22,7 @@ model Merchant {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
   users        User[]
+  apiKeys      ApiKey[]
 
   @@map("merchants")
 }
@@ -39,4 +40,20 @@ model User {
 
   @@index([merchantId])
   @@map("users")
+}
+
+model ApiKey {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  merchantId     String    @map("merchant_id") @db.Uuid
+  name           String
+  publicKey      String    @unique @map("public_key")
+  secretKeyHash  String    @unique @map("secret_key_hash")
+  secretKeyLast4 String    @map("secret_key_last4")
+  lastUsedAt     DateTime? @map("last_used_at") @db.Timestamptz(3)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  merchant       Merchant  @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+
+  @@index([merchantId])
+  @@map("api_keys")
 }

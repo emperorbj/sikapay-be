@@ -1,10 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsString, Length } from 'class-validator';
+import { trim } from '../../common/trim.js';
 import { normalizeEmail } from '../normalize-email.js';
-
-const trim = (value: unknown): unknown =>
-  typeof value === 'string' ? value.trim() : value;
 
 export class RegisterDto {
   @ApiProperty({

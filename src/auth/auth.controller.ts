@@ -1,4 +1,5 @@
 import { CurrentUser, Public } from '@nestjs/authentication';
+import { Can } from '@nestjs/authorization';
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -85,6 +86,7 @@ export class AuthController {
     return this.authService.login(dto);
   }
 
+  @Can.Anyone()
   @Get('me')
   @ApiBearerAuth()
   @ApiOperation({
