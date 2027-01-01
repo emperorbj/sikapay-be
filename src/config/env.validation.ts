@@ -42,6 +42,12 @@ export class EnvironmentVariables {
   // Address of the dashboard, used for links in emails.
   @IsUrl({ require_tld: false, require_protocol: true })
   APP_URL: string = 'http://localhost:5173';
+
+  // Turns on the pretend payment provider, where the customer picks the result
+  // and no money moves. For development and demos only: with real merchants,
+  // customers could mark their own payments as paid.
+  @IsIn(['true', 'false'])
+  MOCK_PROVIDER_ENABLED: string = 'false';
 }
 
 export function validateEnv(

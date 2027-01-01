@@ -15,6 +15,7 @@ describe('validateEnv', () => {
 
     expect(env.PORT).toBe(3000);
     expect(env.NODE_ENV).toBe('development');
+    expect(env.MOCK_PROVIDER_ENABLED).toBe('false');
   });
 
   it('converts PORT to a number', () => {

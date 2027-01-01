@@ -92,18 +92,42 @@ enum TransactionStatus {
 }
 
 model Transaction {
-  id            String            @id @default(uuid(7)) @db.Uuid
-  merchantId    String            @map("merchant_id") @db.Uuid
-  reference     String            @unique
+  id            String                    @id @default(uuid(7)) @db.Uuid
+  merchantId    String                    @map("merchant_id") @db.Uuid
+  reference     String                    @unique
   amount        Int // in kobo
-  currency      String            @default("NGN")
-  status        TransactionStatus @default(PENDING)
-  customerEmail String            @map("customer_email")
+  currency      String                    @default("NGN")
+  status        TransactionStatus         @default(PENDING)
+  customerEmail String                    @map("customer_email")
   metadata      Json?
-  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
-  merchant      Merchant          @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  createdAt     DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  merchant      Merchant                  @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  statusChanges TransactionStatusChange[]
 
   @@index([merchantId, id])
   @@map("transactions")
+}
+
+model TransactionStatusChange {
+  id            String            @id @default(uuid(7)) @db.Uuid
+  transactionId String            @map("transaction_id") @db.Uuid
+  from          TransactionStatus
+  to            TransactionStatus
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  transaction   Transaction       @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@index([transactionId, id])
+  @@map("transaction_status_changes")
+}
+
+model IdempotencyKey {
+  keyHash     String   @id @map("key_hash") // keys can be too long to index
+  key         String
+  fingerprint String
+  owner       String?
+  response    Json?    @db.Json
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@map("idempotency_keys")
 }

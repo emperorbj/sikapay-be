@@ -61,6 +61,33 @@ export class TransactionDto {
   updatedAt: Date;
 }
 
+export class StatusChangeDto {
+  @ApiProperty({
+    enum: TransactionStatus,
+    enumName: 'TransactionStatus',
+    example: 'PENDING',
+  })
+  from: TransactionStatus;
+
+  @ApiProperty({
+    enum: TransactionStatus,
+    enumName: 'TransactionStatus',
+    example: 'SUCCESS',
+  })
+  to: TransactionStatus;
+
+  @ApiProperty({ example: '2027-01-01T12:05:00.000Z' })
+  createdAt: Date;
+}
+
+export class TransactionDetailsDto extends TransactionDto {
+  @ApiProperty({
+    description: 'Every status change, oldest first. Empty while PENDING',
+    type: [StatusChangeDto],
+  })
+  statusChanges: StatusChangeDto[];
+}
+
 export class TransactionPageDto {
   @ApiProperty({ type: [TransactionDto] })
   data: TransactionDto[];

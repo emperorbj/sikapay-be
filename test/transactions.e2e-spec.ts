@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { TokenService } from '@nestjs/authentication';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -5,7 +6,9 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { ApiKeysService } from './../src/api-keys/api-keys.service.js';
 import { AppModule } from './../src/app.module.js';
+import { TransactionStatus } from './../src/generated/prisma/client.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
+import { TransactionsService } from './../src/transactions/transactions.service.js';
 
 describe('Transactions (e2e)', () => {
   const payment = { amount: 50_000, customerEmail: 'customer@example.com' };
@@ -27,11 +30,17 @@ describe('Transactions (e2e)', () => {
     request(app.getHttpServer())
       .post('/v1/transactions/initialize')
       .set('Authorization', `Bearer ${credential}`)
+      .set('Idempotency-Key', randomUUID())
       .send(body);
   const get = (credential: string, path = '') =>
     request(app.getHttpServer())
       .get(`/v1/transactions${path}`)
       .set('Authorization', `Bearer ${credential}`);
+
+  const changeStatus = (id: string, to: TransactionStatus) =>
+    prisma.$transaction((tx) =>
+      app.get(TransactionsService).changeStatus(tx, id, to),
+    );
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -44,6 +53,12 @@ describe('Transactions (e2e)', () => {
 
   afterAll(async () => {
     const where = { merchantId: { in: merchantIds } };
+    await prisma.idempotencyKey.deleteMany({
+      where: { OR: merchantIds.map((id) => ({ key: { startsWith: id } })) },
+    });
+    await prisma.transactionStatusChange.deleteMany({
+      where: { transaction: where },
+    });
     await prisma.transaction.deleteMany({ where });
     await prisma.apiKey.deleteMany({ where });
     await prisma.user.deleteMany({ where });
@@ -71,6 +86,7 @@ describe('Transactions (e2e)', () => {
       currency: 'NGN',
       status: 'PENDING',
       metadata,
+      statusChanges: [],
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });
@@ -158,5 +174,63 @@ describe('Transactions (e2e)', () => {
     await get(secretKey, '?status=UNKNOWN').expect(400);
     await get(secretKey, '?limit=101').expect(400);
     await get(secretKey, '?cursor=abc').expect(400);
+  });
+
+  it('records each status change and refuses illegal ones', async () => {
+    const { secretKey } = await addMerchant();
+    const { body } = await initialize(secretKey).expect(201);
+    const path = `/verify/${body.reference}`;
+    const { id } = (await get(secretKey, path).expect(200)).body;
+
+    await changeStatus(id, 'SUCCESS');
+    await expect(changeStatus(id, 'FAILED')).rejects.toThrow(
+      'A SUCCESS payment cannot become FAILED',
+    );
+    await changeStatus(id, 'REFUNDED');
+
+    const verified = await get(secretKey, path).expect(200);
+    expect(verified.body.status).toBe('REFUNDED');
+    expect(verified.body.statusChanges).toEqual([
+      { from: 'PENDING', to: 'SUCCESS', createdAt: expect.any(String) },
+      { from: 'SUCCESS', to: 'REFUNDED', createdAt: expect.any(String) },
+    ]);
+  });
+
+  it('lets only one of several simultaneous changes win', async () => {
+    const { secretKey } = await addMerchant();
+    const { body } = await initialize(secretKey).expect(201);
+    const path = `/verify/${body.reference}`;
+    const { id } = (await get(secretKey, path).expect(200)).body;
+
+    const results = await Promise.allSettled([
+      changeStatus(id, 'SUCCESS'),
+      changeStatus(id, 'FAILED'),
+      changeStatus(id, 'ABANDONED'),
+    ]);
+
+    const wins = results.filter(({ status }) => status === 'fulfilled');
+    expect(wins).toHaveLength(1);
+    const verified = await get(secretKey, path).expect(200);
+    expect(verified.body.statusChanges).toHaveLength(1);
+    expect(verified.body.statusChanges[0].to).toBe(verified.body.status);
+  });
+
+  it('keeps the old status if the surrounding work fails', async () => {
+    const { secretKey } = await addMerchant();
+    const { body } = await initialize(secretKey).expect(201);
+    const path = `/verify/${body.reference}`;
+    const { id } = (await get(secretKey, path).expect(200)).body;
+
+    const work = prisma.$transaction(async (tx) => {
+      await app.get(TransactionsService).changeStatus(tx, id, 'SUCCESS');
+      throw new Error('Later step failed');
+    });
+    await expect(work).rejects.toThrow('Later step failed');
+
+    const verified = await get(secretKey, path).expect(200);
+    expect(verified.body).toMatchObject({
+      status: 'PENDING',
+      statusChanges: [],
+    });
   });
 });

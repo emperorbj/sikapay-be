@@ -23,6 +23,13 @@ export class ErrorResponseDto {
     required: false,
   })
   errorCode?: string;
+
+  @ApiProperty({
+    description: 'Code for the exact cause, on idempotency errors',
+    example: 'IDEMPOTENCY_KEY_REUSED',
+    required: false,
+  })
+  code?: string;
 }
 
 export class ValidationErrorResponseDto {
