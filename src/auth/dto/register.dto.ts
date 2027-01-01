@@ -1,12 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsString, Length } from 'class-validator';
+import { normalizeEmail } from '../normalize-email.js';
 
 const trim = (value: unknown): unknown =>
   typeof value === 'string' ? value.trim() : value;
-
-const normalizeEmail = (value: unknown): unknown =>
-  typeof value === 'string' ? value.trim().toLowerCase() : value;
 
 export class RegisterDto {
   @ApiProperty({

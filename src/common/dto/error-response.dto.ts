@@ -10,8 +10,19 @@ export class ErrorResponseDto {
   })
   message: string;
 
-  @ApiProperty({ description: 'HTTP status name', example: 'Conflict' })
-  error: string;
+  @ApiProperty({
+    description: 'HTTP status name',
+    example: 'Conflict',
+    required: false,
+  })
+  error?: string;
+
+  @ApiProperty({
+    description: 'Code for the exact cause, on some login errors',
+    example: 'missing_credentials',
+    required: false,
+  })
+  errorCode?: string;
 }
 
 export class ValidationErrorResponseDto {
@@ -19,11 +30,12 @@ export class ValidationErrorResponseDto {
   statusCode: number;
 
   @ApiProperty({
-    description: 'One message per failed rule',
-    type: [String],
+    description:
+      'One message per failed rule, or a single message for broken JSON',
+    oneOf: [{ type: 'array', items: { type: 'string' } }, { type: 'string' }],
     example: ['password must be longer than or equal to 12 characters'],
   })
-  message: string[];
+  message: string[] | string;
 
   @ApiProperty({ description: 'HTTP status name', example: 'Bad Request' })
   error: string;

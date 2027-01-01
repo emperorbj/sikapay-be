@@ -1,13 +1,27 @@
-import { ConflictException, Injectable } from '@nestjs/common';
-import { argon2id, hash } from 'argon2';
+import { randomUUID } from 'node:crypto';
+import { TokenService } from '@nestjs/authentication';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { argon2id, hash, verify } from 'argon2';
 import { Prisma, UserRole } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { LoginResponseDto } from './dto/login-response.dto.js';
+import { LoginDto } from './dto/login.dto.js';
 import { RegisterResponseDto } from './dto/register-response.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService) {}
+  // Checked when the email is unknown, so both failures take about the same time.
+  private readonly dummyHash = hash(randomUUID(), { type: argon2id });
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tokens: TokenService,
+  ) {}
 
   async register(dto: RegisterDto): Promise<RegisterResponseDto> {
     const passwordHash = await hash(dto.password, { type: argon2id });
@@ -45,5 +59,20 @@ export class AuthService {
       }
       throw error;
     }
+  }
+
+  async login(dto: LoginDto): Promise<LoginResponseDto> {
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+      select: { id: true, passwordHash: true },
+    });
+    const passwordHash = user?.passwordHash ?? (await this.dummyHash);
+    const isValid = await verify(passwordHash, dto.password);
+
+    if (!user || !isValid) {
+      throw new UnauthorizedException('Invalid email or password');
+    }
+
+    return this.tokens.issue(user.id, { method: 'password' });
   }
 }

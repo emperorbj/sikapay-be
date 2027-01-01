@@ -13,6 +13,7 @@ async function bootstrap() {
     .setTitle('Sikapay API')
     .setDescription('Multi-tenant payment processing API')
     .setVersion('1.0')
+    .addBearerAuth()
     .build();
   SwaggerModule.setup('docs', app, () =>
     SwaggerModule.createDocument(app, swaggerConfig),

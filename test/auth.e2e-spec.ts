@@ -68,9 +68,9 @@ describe('POST /auth/register (e2e)', () => {
   it('allows only one of two simultaneous sign-ups', async () => {
     const responses = await Promise.all([register(body), register(body)]);
 
-    expect(responses.map((response) => response.status).sort()).toEqual([
-      201, 409,
-    ]);
+    expect(
+      responses.map((response) => response.status).sort((a, b) => a - b),
+    ).toEqual([201, 409]);
   });
 
   it.each([
