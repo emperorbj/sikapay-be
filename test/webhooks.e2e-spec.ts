@@ -108,6 +108,7 @@ describe('Webhooks (e2e)', () => {
     await prisma.$executeRaw`DELETE FROM test_webhooks.messages WHERE tenant = ANY(${merchantIds})`;
     await prisma.$executeRaw`DELETE FROM test_webhooks.endpoints WHERE tenant = ANY(${merchantIds})`;
     await deleteLedgerEntries(prisma, merchantIds);
+    await prisma.providerRecord.deleteMany({ where });
     await prisma.refund.deleteMany({ where: { transaction: where } });
     await prisma.transactionStatusChange.deleteMany({
       where: { transaction: where },

@@ -17,15 +17,16 @@ enum UserRole {
 }
 
 model Merchant {
-  id            String        @id @default(uuid(7)) @db.Uuid
-  businessName  String        @map("business_name")
-  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
-  users         User[]
-  apiKeys       ApiKey[]
-  invitations   Invitation[]
-  transactions  Transaction[]
-  ledgerEntries LedgerEntry[]
+  id                    String                 @id @default(uuid(7)) @db.Uuid
+  businessName          String                 @map("business_name")
+  createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  users                 User[]
+  apiKeys               ApiKey[]
+  invitations           Invitation[]
+  transactions          Transaction[]
+  ledgerEntries         LedgerEntry[]
+  reconciliationReports ReconciliationReport[]
 
   @@map("merchants")
 }
@@ -137,6 +138,69 @@ model Refund {
 
   @@index([transactionId])
   @@map("refunds")
+}
+
+enum ProviderRecordType {
+  PAYMENT
+  REFUND
+
+  @@map("provider_record_type")
+}
+
+// What the mock provider says happened. No relations, because a real provider's
+// records are not connected to ours.
+model ProviderRecord {
+  id         String             @id @default(uuid(7)) @db.Uuid
+  merchantId String             @map("merchant_id") @db.Uuid
+  reference  String
+  type       ProviderRecordType
+  amount     Int // in kobo
+  createdAt  DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([reference])
+  @@map("provider_records")
+}
+
+// One merchant's day. Only days with successful payments or refunds have one.
+model ReconciliationReport {
+  id             String                  @id @default(uuid(7)) @db.Uuid
+  merchantId     String                  @map("merchant_id") @db.Uuid
+  date           DateTime                @db.Date
+  matched        Int
+  unmatched      Int
+  amountMismatch Int                     @map("amount_mismatch")
+  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  merchant       Merchant                @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  problems       ReconciliationProblem[]
+
+  @@unique([merchantId, date])
+  @@map("reconciliation_reports")
+}
+
+enum ReconciliationResult {
+  MATCHED
+  UNMATCHED
+  AMOUNT_MISMATCH
+
+  @@map("reconciliation_result")
+}
+
+// A payment whose totals differ. Amounts are in kobo, and 0 means no record.
+model ReconciliationProblem {
+  id               String               @id @default(uuid(7)) @db.Uuid
+  reportId         String               @map("report_id") @db.Uuid
+  reference        String
+  result           ReconciliationResult
+  ourPaid          Int                  @map("our_paid")
+  providerPaid     Int                  @map("provider_paid")
+  ledgerPaid       Int                  @map("ledger_paid")
+  ourRefunded      Int                  @map("our_refunded")
+  providerRefunded Int                  @map("provider_refunded")
+  ledgerRefunded   Int                  @map("ledger_refunded")
+  report           ReconciliationReport @relation(fields: [reportId], references: [id], onDelete: Restrict)
+
+  @@index([reportId])
+  @@map("reconciliation_problems")
 }
 
 model IdempotencyKey {

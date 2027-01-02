@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TransactionsService } from '../transactions/transactions.service.js';
 import { CheckoutDto, CompletePaymentDto } from './dto/checkout.dto.js';
+import { recordAtProvider } from './provider-records.js';
 
 @Injectable()
 export class MockProviderService {
@@ -35,11 +36,20 @@ export class MockProviderService {
     await this.prisma.$transaction(async (tx) => {
       const payment = await tx.transaction.findUnique({
         where: { reference },
-        select: { id: true },
+        select: { id: true, merchantId: true, amount: true },
       });
       if (!payment) throw new NotFoundException('Payment not found');
 
       await this.transactions.changeStatus(tx, payment.id, outcome);
+      if (outcome === 'SUCCESS') {
+        const { merchantId, amount } = payment;
+        await recordAtProvider(tx, {
+          merchantId,
+          reference,
+          type: 'PAYMENT',
+          amount,
+        });
+      }
     });
 
     return this.getCheckout(reference);

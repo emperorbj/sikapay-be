@@ -20,6 +20,7 @@ import { BrevoTransport } from './mail/brevo.transport.js';
 import { MerchantsModule } from './merchants/merchants.module.js';
 import { MockProviderModule } from './mock-provider/mock-provider.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ReconciliationModule } from './reconciliation/reconciliation.module.js';
 import { RefundsModule } from './refunds/refunds.module.js';
 import { TransactionsModule } from './transactions/transactions.module.js';
 import { WalletModule } from './wallet/wallet.module.js';
@@ -65,6 +66,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     InvitationsModule,
     MerchantsModule,
     MerchantWebhooksModule,
+    ReconciliationModule,
     RefundsModule,
     TransactionsModule,
     WalletModule,

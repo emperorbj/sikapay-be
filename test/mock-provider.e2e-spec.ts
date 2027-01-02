@@ -49,6 +49,7 @@ describe('Mock provider (e2e)', () => {
 
   afterAll(async () => {
     await deleteLedgerEntries(prisma, [merchantId]);
+    await prisma.providerRecord.deleteMany({ where: { merchantId } });
     await prisma.transactionStatusChange.deleteMany({
       where: { transaction: { merchantId } },
     });

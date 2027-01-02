@@ -148,7 +148,7 @@ export class WebhookAttemptDto {
     description: 'What went wrong. null if it succeeded',
     type: String,
     nullable: true,
-    example: 'Endpoint responded 500',
+    example: 'WebhookResponseError: Endpoint responded 500',
   })
   error: string | null;
 }

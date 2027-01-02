@@ -6,6 +6,7 @@ import {
 import { Webhooks } from '@nestjs/webhooks';
 import { Prisma } from '../generated/prisma/client.js';
 import { recordRefund } from '../ledger/ledger.js';
+import { recordAtProvider } from '../mock-provider/provider-records.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { canChangeStatus } from '../transactions/transaction-status.js';
 import { TransactionsService } from '../transactions/transactions.service.js';
@@ -86,6 +87,13 @@ export class RefundsService {
         transactionId,
         merchantId,
         account: settledAt ? 'MERCHANT_AVAILABLE' : 'MERCHANT_PENDING',
+        amount,
+      });
+
+      await recordAtProvider(tx, {
+        merchantId,
+        reference,
+        type: 'REFUND',
         amount,
       });
 

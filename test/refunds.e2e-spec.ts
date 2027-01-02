@@ -82,6 +82,7 @@ describe('Refunds (e2e)', () => {
   afterAll(async () => {
     const where = { merchantId: { in: merchantIds } };
     await deleteLedgerEntries(prisma, merchantIds);
+    await prisma.providerRecord.deleteMany({ where });
     await prisma.idempotencyKey.deleteMany({
       where: { OR: merchantIds.map((id) => ({ key: { startsWith: id } })) },
     });
