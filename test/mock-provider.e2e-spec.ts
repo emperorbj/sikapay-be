@@ -5,6 +5,7 @@ import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { TransactionsService } from './../src/transactions/transactions.service.js';
+import { deleteLedgerEntries } from './delete-ledger-entries.js';
 
 // Runs before the imports, because AppModule reads the setting when it loads.
 vi.hoisted(() => {
@@ -47,6 +48,7 @@ describe('Mock provider (e2e)', () => {
   });
 
   afterAll(async () => {
+    await deleteLedgerEntries(prisma, [merchantId]);
     await prisma.transactionStatusChange.deleteMany({
       where: { transaction: { merchantId } },
     });

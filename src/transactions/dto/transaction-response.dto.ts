@@ -32,6 +32,22 @@ export class TransactionDto {
   })
   amount: number;
 
+  @ApiProperty({
+    description:
+      'Fee in kobo, taken from what you receive: 1.5% + ₦100, up to ₦2,000. null until the payment succeeds',
+    type: 'integer',
+    nullable: true,
+    example: 10_750,
+  })
+  fee: number | null;
+
+  @ApiProperty({
+    description: 'Total refunded so far, in kobo',
+    type: 'integer',
+    example: 0,
+  })
+  refundedAmount: number;
+
   @ApiProperty({ example: 'NGN' })
   currency: string;
 

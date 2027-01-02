@@ -130,6 +130,24 @@ describe('Idempotency (e2e)', () => {
     expect(await countPayments()).toBe(1);
   });
 
+  it('deletes only expired keys', async () => {
+    const live = randomUUID();
+    const expired = randomUUID();
+    await initialize(live).expect(201);
+    await initialize(expired).expect(201);
+    await prisma.idempotencyKey.updateMany({
+      where: { key: `${merchantId}:${expired}` },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+
+    await app.get(PrismaIdempotencyStore).deleteExpired();
+
+    const left = await prisma.idempotencyKey.findMany({
+      where: { key: { startsWith: merchantId } },
+    });
+    expect(left.map(({ key }) => key)).toEqual([`${merchantId}:${live}`]);
+  });
+
   // The package's own checks for a store, including expiry and races.
   describe('PrismaIdempotencyStore', () => {
     const usedKeys = new Set<string>();

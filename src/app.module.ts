@@ -5,6 +5,7 @@ import { APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { IdempotencyModule } from '@nestjs/idempotency';
 import { InMemoryMailTransport, MailModule } from '@nestjs/mail';
 import { createObserveModule } from '@nestjs/observe';
+import { ScheduleModule } from '@nestjs/schedule';
 import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ApiKeysModule } from './api-keys/api-keys.module.js';
 import { AppController } from './app.controller.js';
@@ -19,7 +20,10 @@ import { BrevoTransport } from './mail/brevo.transport.js';
 import { MerchantsModule } from './merchants/merchants.module.js';
 import { MockProviderModule } from './mock-provider/mock-provider.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { RefundsModule } from './refunds/refunds.module.js';
 import { TransactionsModule } from './transactions/transactions.module.js';
+import { WalletModule } from './wallet/wallet.module.js';
+import { MerchantWebhooksModule } from './webhooks/merchant-webhooks.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -50,6 +54,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         loginThrottler,
       ],
     }),
+    ScheduleModule.forRoot(),
     AuthModule,
     AuthorizationModule.forRoot(),
     IdempotencyModule.forRoot({
@@ -59,7 +64,10 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ApiKeysModule,
     InvitationsModule,
     MerchantsModule,
+    MerchantWebhooksModule,
+    RefundsModule,
     TransactionsModule,
+    WalletModule,
     ConditionalModule.registerWhen(
       MockProviderModule,
       (env) => env.MOCK_PROVIDER_ENABLED === 'true',

@@ -7,8 +7,10 @@ import { App } from 'supertest/types.js';
 import { ApiKeysService } from './../src/api-keys/api-keys.service.js';
 import { AppModule } from './../src/app.module.js';
 import { TransactionStatus } from './../src/generated/prisma/client.js';
+import { postEntries } from './../src/ledger/ledger.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
 import { TransactionsService } from './../src/transactions/transactions.service.js';
+import { deleteLedgerEntries } from './delete-ledger-entries.js';
 
 describe('Transactions (e2e)', () => {
   const payment = { amount: 50_000, customerEmail: 'customer@example.com' };
@@ -42,6 +44,12 @@ describe('Transactions (e2e)', () => {
       app.get(TransactionsService).changeStatus(tx, id, to),
     );
 
+  const ledgerOf = (transactionId: string) =>
+    prisma.ledgerEntry.findMany({
+      where: { transactionId },
+      orderBy: { id: 'asc' },
+    });
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -56,6 +64,7 @@ describe('Transactions (e2e)', () => {
     await prisma.idempotencyKey.deleteMany({
       where: { OR: merchantIds.map((id) => ({ key: { startsWith: id } })) },
     });
+    await deleteLedgerEntries(prisma, merchantIds);
     await prisma.transactionStatusChange.deleteMany({
       where: { transaction: where },
     });
@@ -83,6 +92,8 @@ describe('Transactions (e2e)', () => {
       id: expect.any(String),
       reference,
       ...payment,
+      fee: null,
+      refundedAmount: 0,
       currency: 'NGN',
       status: 'PENDING',
       metadata,
@@ -231,6 +242,86 @@ describe('Transactions (e2e)', () => {
     expect(verified.body).toMatchObject({
       status: 'PENDING',
       statusChanges: [],
+      fee: null,
     });
+    expect(await ledgerOf(id)).toEqual([]);
+  });
+
+  it('records the fee and a balanced ledger when a payment succeeds', async () => {
+    const { id: merchantId, secretKey } = await addMerchant();
+    const body = { ...payment, amount: 500_000 };
+    const { reference } = (await initialize(secretKey, body).expect(201)).body;
+    const path = `/verify/${reference}`;
+    const { id } = (await get(secretKey, path).expect(200)).body;
+
+    await changeStatus(id, 'SUCCESS');
+
+    const verified = await get(secretKey, path).expect(200);
+    expect(verified.body).toMatchObject({ amount: 500_000, fee: 17_500 });
+    const entry = { transactionId: id, merchantId };
+    expect(await ledgerOf(id)).toMatchObject([
+      {
+        ...entry,
+        account: 'PROVIDER_CLEARING',
+        direction: 'DEBIT',
+        amount: 500_000,
+      },
+      {
+        ...entry,
+        account: 'MERCHANT_PENDING',
+        direction: 'CREDIT',
+        amount: 482_500,
+      },
+      {
+        ...entry,
+        account: 'PLATFORM_FEES',
+        direction: 'CREDIT',
+        amount: 17_500,
+      },
+    ]);
+  });
+
+  it.each(['FAILED', 'ABANDONED'] as const)(
+    'records no fee or ledger entries for a payment that is %s',
+    async (status) => {
+      const { secretKey } = await addMerchant();
+      const { reference } = (await initialize(secretKey).expect(201)).body;
+      const path = `/verify/${reference}`;
+      const { id } = (await get(secretKey, path).expect(200)).body;
+
+      await changeStatus(id, status);
+
+      const verified = await get(secretKey, path).expect(200);
+      expect(verified.body.fee).toBeNull();
+      expect(await ledgerOf(id)).toEqual([]);
+    },
+  );
+
+  it('refuses unbalanced entries and any change to the ledger', async () => {
+    const { id: merchantId, secretKey } = await addMerchant();
+    const { reference } = (await initialize(secretKey).expect(201)).body;
+    const path = `/verify/${reference}`;
+    const { id } = (await get(secretKey, path).expect(200)).body;
+    await changeStatus(id, 'SUCCESS');
+    const before = await ledgerOf(id);
+    const where = { transactionId: id };
+
+    await expect(
+      prisma.$transaction((tx) =>
+        postEntries(tx, { transactionId: id, merchantId }, [
+          { account: 'PROVIDER_CLEARING', direction: 'DEBIT', amount: 100 },
+          { account: 'PLATFORM_FEES', direction: 'CREDIT', amount: 99 },
+        ]),
+      ),
+    ).rejects.toThrow('must balance');
+    await expect(
+      prisma.ledgerEntry.updateMany({ where, data: { amount: 1 } }),
+    ).rejects.toThrow('cannot be changed');
+    await expect(prisma.ledgerEntry.deleteMany({ where })).rejects.toThrow(
+      'cannot be changed',
+    );
+
+    expect(before).toHaveLength(3);
+    expect(await ledgerOf(id)).toEqual(before);
   });
 });

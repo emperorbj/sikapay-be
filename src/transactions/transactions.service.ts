@@ -5,8 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Webhooks } from '@nestjs/webhooks';
 import { Prisma, TransactionStatus } from '../generated/prisma/client.js';
+import { recordPayment } from '../ledger/ledger.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { WebhookEvent } from '../webhooks/webhook-events.js';
 import { InitializeTransactionDto } from './dto/initialize-transaction.dto.js';
 import { ListTransactionsDto } from './dto/list-transactions.dto.js';
 import {
@@ -14,12 +17,15 @@ import {
   TransactionDetailsDto,
   TransactionPageDto,
 } from './dto/transaction-response.dto.js';
+import { calculateFee } from './fee.js';
 import { canChangeStatus } from './transaction-status.js';
 
 const PUBLIC_FIELDS = {
   id: true,
   reference: true,
   amount: true,
+  fee: true,
+  refundedAmount: true,
   currency: true,
   status: true,
   customerEmail: true,
@@ -28,11 +34,18 @@ const PUBLIC_FIELDS = {
   updatedAt: true,
 } satisfies Prisma.TransactionSelect;
 
+// The status changes that merchants are told about.
+const STATUS_EVENTS: Partial<Record<TransactionStatus, WebhookEvent>> = {
+  SUCCESS: 'charge.success',
+  FAILED: 'charge.failed',
+};
+
 @Injectable()
 export class TransactionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    private readonly webhooks: Webhooks<Prisma.TransactionClient>,
   ) {}
 
   async initialize(
@@ -76,25 +89,40 @@ export class TransactionsService {
     return transaction;
   }
 
-  // Needs a database transaction (tx), so the status and its history are
-  // saved together or not at all.
+  // Needs a database transaction (tx), so the status, its history, the ledger
+  // and the webhook are saved together or not at all.
   async changeStatus(
     tx: Prisma.TransactionClient,
     id: string,
     to: TransactionStatus,
   ): Promise<void> {
-    const { status: from } = await tx.transaction.findUniqueOrThrow({
+    const {
+      status: from,
+      merchantId,
+      ...payment
+    } = await tx.transaction.findUniqueOrThrow({
       where: { id },
-      select: { status: true },
+      select: {
+        status: true,
+        merchantId: true,
+        reference: true,
+        amount: true,
+        currency: true,
+        customerEmail: true,
+        metadata: true,
+      },
     });
+    const { amount } = payment;
     if (!canChangeStatus(from, to)) {
       throw new ConflictException(`A ${from} payment cannot become ${to}`);
     }
 
+    const fee = to === 'SUCCESS' ? calculateFee(amount) : undefined;
+
     // Matches nothing if another request changed the status after we read it.
     const { count } = await tx.transaction.updateMany({
       where: { id, status: from },
-      data: { status: to },
+      data: { status: to, fee },
     });
     if (count === 0) {
       throw new ConflictException('The payment status has just changed');
@@ -103,6 +131,18 @@ export class TransactionsService {
     await tx.transactionStatusChange.create({
       data: { transactionId: id, from, to },
     });
+    if (fee !== undefined) {
+      await recordPayment(tx, { transactionId: id, merchantId, amount, fee });
+    }
+
+    const event = STATUS_EVENTS[to];
+    if (event) {
+      await this.webhooks.dispatch(tx, {
+        type: event,
+        tenant: merchantId,
+        data: { ...payment, fee: fee ?? null, status: to },
+      });
+    }
   }
 
   async list(

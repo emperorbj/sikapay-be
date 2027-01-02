@@ -7,6 +7,7 @@ const valid = {
   BREVO_API_KEY: 'test-only-key',
   BREVO_SENDER_EMAIL: 'sender@example.com',
   BREVO_SENDER_NAME: 'Sikapay',
+  WEBHOOKS_ENCRYPTION_KEY: 'test-only-key-of-at-least-32-characters',
 };
 
 describe('validateEnv', () => {
@@ -32,6 +33,7 @@ describe('validateEnv', () => {
     'BREVO_API_KEY',
     'BREVO_SENDER_EMAIL',
     'BREVO_SENDER_NAME',
+    'WEBHOOKS_ENCRYPTION_KEY',
   ])('rejects a missing %s', (name) => {
     expect(() => validateEnv({ ...valid, [name]: undefined })).toThrow(name);
   });

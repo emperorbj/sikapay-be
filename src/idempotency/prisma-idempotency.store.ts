@@ -6,6 +6,7 @@ import {
   type IdempotencyStore,
   type IdempotencyStoredPayload,
 } from '@nestjs/idempotency';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -105,5 +106,13 @@ export class PrismaIdempotencyStore implements IdempotencyStore {
       data: { expiresAt: fromNow(lockTtl) },
     });
     return count === 1;
+  }
+
+  // Expired keys are already ignored. This only stops the table from growing.
+  @Cron(CronExpression.EVERY_HOUR, { waitForCompletion: true })
+  async deleteExpired(): Promise<void> {
+    await this.prisma.idempotencyKey.deleteMany({
+      where: { expiresAt: { lte: new Date() } },
+    });
   }
 }

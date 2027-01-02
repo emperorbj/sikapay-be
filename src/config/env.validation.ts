@@ -48,6 +48,13 @@ export class EnvironmentVariables {
   // customers could mark their own payments as paid.
   @IsIn(['true', 'false'])
   MOCK_PROVIDER_ENABLED: string = 'false';
+
+  // Encrypts merchants' webhook secrets in the database. If it is lost, every
+  // merchant needs a new secret.
+  @MinLength(32, {
+    message: 'WEBHOOKS_ENCRYPTION_KEY must be at least 32 characters',
+  })
+  WEBHOOKS_ENCRYPTION_KEY: string;
 }
 
 export function validateEnv(
