@@ -25,6 +25,7 @@
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
+    "release": "prisma migrate deploy && npx @nestjs/outbox migrate && npx @nestjs/webhooks migrate",
     "prepare": "husky || true"
   },
   "dependencies": {

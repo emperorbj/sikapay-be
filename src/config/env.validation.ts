@@ -39,9 +39,18 @@ export class EnvironmentVariables {
   @IsNotEmpty()
   BREVO_SENDER_NAME: string;
 
-  // Address of the dashboard, used for links in emails.
+  // Address of the dashboard. Used for links in emails, and the only website
+  // that may call the API from a browser.
   @IsUrl({ require_tld: false, require_protocol: true })
   APP_URL: string = 'http://localhost:5173';
+
+  // How many of the hosting service's servers a request passes through before it
+  // reaches us. If it is too high, visitors can fake their address.
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  TRUST_PROXY_HOPS: number = 0;
 
   // Turns on the pretend payment provider, where the customer picks the result
   // and no money moves. For development and demos only: with real merchants,

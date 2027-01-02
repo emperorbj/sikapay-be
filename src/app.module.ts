@@ -14,6 +14,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { loginThrottler } from './auth/login-throttler.js';
 import { CurrentUserDto } from './auth/dto/current-user.dto.js';
 import { validateEnv } from './config/env.validation.js';
+import { HealthModule } from './health/health.module.js';
 import { PrismaIdempotencyStore } from './idempotency/prisma-idempotency.store.js';
 import { InvitationsModule } from './invitations/invitations.module.js';
 import { BrevoTransport } from './mail/brevo.transport.js';
@@ -63,6 +64,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       scope: (req: { user: CurrentUserDto }) => req.user.merchantId,
     }),
     ApiKeysModule,
+    HealthModule,
     InvitationsModule,
     MerchantsModule,
     MerchantWebhooksModule,

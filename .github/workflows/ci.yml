@@ -51,8 +51,8 @@ jobs:
         run: npm ci
       - name: Generate the Prisma client
         run: npm run db:generate
-      - name: Apply the migrations
-        run: npx prisma migrate deploy
+      - name: Create the database tables
+        run: npm run release
       - name: Check that the migrations match the schema
         run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
 
