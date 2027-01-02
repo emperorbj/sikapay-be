@@ -92,6 +92,12 @@ describe('Reconciliation (e2e)', () => {
 
   afterAll(async () => {
     const where = { merchantId: { in: merchantIds } };
+    // The settlement tests can run at the same time and settle these old
+    // payments, which would add ledger entries while we are deleting them.
+    await prisma.transaction.updateMany({
+      where,
+      data: { settledAt: new Date() },
+    });
     await prisma.reconciliationProblem.deleteMany({ where: { report: where } });
     await prisma.reconciliationReport.deleteMany({ where });
     await prisma.providerRecord.deleteMany({ where });

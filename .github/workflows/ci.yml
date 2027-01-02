@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# The workflow only needs to read the code.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        ports:
+          - 5432:5432
+        env:
+          POSTGRES_USER: sikapay
+          POSTGRES_PASSWORD: sikapay_ci
+          POSTGRES_DB: sikapay
+        options: >-
+          --health-cmd "pg_isready -U sikapay -d sikapay"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    # Fake values, used only by this temporary test run. Never put real secrets
+    # here.
+    env:
+      DATABASE_URL: postgresql://sikapay:sikapay_ci@localhost:5432/sikapay
+      JWT_SECRET: ci-only-jwt-secret-that-is-not-real
+      WEBHOOKS_ENCRYPTION_KEY: ci-only-encryption-key-that-is-not-real
+      BREVO_API_KEY: not-a-real-key
+      BREVO_SENDER_EMAIL: ci@example.com
+      BREVO_SENDER_NAME: Sikapay
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install packages
+        run: npm ci
+      - name: Generate the Prisma client
+        run: npm run db:generate
+      - name: Apply the migrations
+        run: npx prisma migrate deploy
+      - name: Check that the migrations match the schema
+        run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+
+      - name: Check formatting, lint and types, and run the unit tests
+        run: npm run check
+      - name: Run the end-to-end tests
+        run: npm run test:e2e
+      - name: Build
+        run: npm run build
